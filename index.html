@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>YouTube Simulator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f2f2f2;
+      text-align: center;
+      margin: 0; padding: 0;
+    }
+    h1 {
+      font-size: 2.5em;
+      margin: 20px;
+      color: #333;
+    }
+    #game {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      max-width: 400px;
+      margin: auto;
+    }
+    .button {
+      padding: 10px 20px;
+      margin: 10px 5px;
+      font-size: 1.2em;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(to right, #4facfe, #00f2fe);
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      transition: background 0.3s ease;
+    }
+    .button:hover {
+      background: linear-gradient(to right, #00f2fe, #4facfe);
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 10px;
+      margin: 20px auto;
+    }
+    .cell {
+      background: white;
+      border: 2px solid #ccc;
+      font-size: 2em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .popup {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .popup-content {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      width: 320px;
+      text-align: center;
+      position: relative;
+    }
+    .close {
+      position: absolute;
+      top: 10px; right: 10px;
+      font-size: 1.2em;
+      cursor: pointer;
+      user-select: none;
+    }
+    input[type=text] {
+      width: 80%;
+      padding: 8px;
+      font-size: 1em;
+      margin-bottom: 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    ul {
+      text-align: left;
+      max-height: 200px;
+      overflow-y: auto;
+      padding-left: 20px;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>YouTube Simulator</h1>
+  <div id="game">
+    <div>Money: $<span id="money">100</span></div>
+    <div>Channel: <span id="channelNameDisplay">CHANNEL</span></div>
+    <button class="button" onclick="openStore()">Store</button>
+    <div id="grid"></div>
+    <div id="placeText" style="margin-top: 10px; font-weight: bold;"></div>
+  </div>
+
+  <!-- Store Popup -->
+  <div id="storePopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeStore()">❌</span>
+      <h3>Store</h3>
+      <button class="button" onclick="buyItem('💻', 100)">Computer 💻 ($100)</button>
+      <button class="button" onclick="buyItem('🎤', 120, 'Boosts subscribers +10%')">Mic 🎤 ($120)</button>
+      <button class="button" onclick="buyItem('📷', 150, 'Boosts subscribers +20%')">Camera 📷 ($150)</button>
+      <button class="button" onclick="buyItem('🛏️', 200, 'Boosts subscribers +10% (Energy)')">Bed 🛏️ ($200)</button>
+    </div>
+  </div>
+
+  <!-- Computer Popup -->
+  <div id="computerPopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeComputerPopup()">❌</span>
+      <h3>Computer 💻</h3>
+      <div>
+        <label for="channelNameInput">Channel Name:</label><br>
+        <input type="text" id="channelNameInput" maxlength="20" /><br>
+        <button class="button" onclick="updateChannelName()">Update Name</button>
+      </div>
+      <hr>
+      <div>
+        <b>Total Videos:</b> <span id="totalVideos">0</span><br>
+        <b>Total Subscribers:</b> <span id="totalSubs">0</span><br>
+        <b>Total Views:</b> <span id="totalViews">0</span><br>
+        <b>Total Money Earned:</b> $<span id="totalMoneyEarned">0</span>
+      </div>
+      <hr>
+      <button class="button" onclick="openUploadPopup()">Upload Video</button>
+      <button class="button" onclick="showVideos()">View Videos</button>
+      <hr>
+      <button class="button" style="background:#e62117;" onclick="confirmDelete()">Delete Channel</button>
+    </div>
+  </div>
+
+  <!-- Upload Video Popup -->
+  <div id="uploadPopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeUploadPopup()">❌</span>
+      <h3>Upload Video</h3>
+      <input id="videoTitle" type="text" placeholder="Enter video title" maxlength="50" /><br>
+      <button class="button" onclick="publishVideo()">Publish</button>
+    </div>
+  </div>
+
+  <!-- Videos List Popup -->
+  <div id="videosPopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeVideosPopup()">❌</span>
+      <h3>Published Videos</h3>
+      <ul id="videoList"></ul>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Popup -->
+  <div id="confirmDeletePopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeConfirmDelete()">❌</span>
+      <h3>Are you sure you want to delete your channel?</h3>
+      <p>This will reset ALL progress.</p>
+      <button class="button" style="background:#e62117;" onclick="deleteChannel()">Yes, Delete</button>
+      <button class="button" onclick="closeConfirmDelete()">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const placeText = document.getElementById('placeText');
+    const moneyDisplay = document.getElementById('money');
+    const channelNameDisplay = document.getElementById('channelNameDisplay');
+    const totalVideosDisplay = document.getElementById('totalVideos');
+    const totalSubsDisplay = document.getElementById('totalSubs');
+    const totalViewsDisplay = document.getElementById('totalViews');
+    const totalMoneyEarnedDisplay = document.getElementById('totalMoneyEarned');
+    const channelNameInput = document.getElementById('channelNameInput');
+    const videoListUl = document.getElementById('videoList');
+
+    // Game state
+    let money = 100;
+    let channelName = "CHANNEL";
+    let placingItem = null;
+    let hasComputer = false;
+    let boosts = { mic: false, camera: false, bed: false };
+    let inventory = Array(9).fill(null);
+    let videos = [];
+
+    // Totals for stats
+    let totalSubs = 0;
+    let totalViews = 0;
+    let totalMoneyEarned = 0;
+
+    // Load game state from localStorage
+    function loadGame() {
+      const saved = localStorage.getItem('ytSimSave');
+      if (saved) {
+        const data = JSON.parse(saved);
+        money = data.money ?? 100;
+        channelName = data.channelName ?? "CHANNEL";
+        inventory = data.inventory ?? Array(9).fill(null);
+        videos = data.videos ?? [];
+        boosts = data.boosts ?? { mic: false, camera: false, bed: false };
+        hasComputer = inventory.includes('💻');
+        calculateTotals();
+      }
+      updateUI();
+      renderGrid();
+    }
+
+    // Save game state to localStorage
+    function saveGame() {
+      const data = {
+        money, channelName, inventory, videos, boosts
+      };
+      localStorage.setItem('ytSimSave', JSON.stringify(data));
+    }
+
+    // Calculate totals for stats from videos
+    function calculateTotals() {
+      totalSubs = 0; totalViews = 0; totalMoneyEarned = 0;
+      for (const v of videos) {
+        totalSubs += v.subs;
+        totalViews += v.views;
+        totalMoneyEarned += v.moneyEarned;
+      }
+    }
+
+    // Update UI elements
+    function updateUI() {
+      moneyDisplay.textContent = money.toFixed(2);
+      channelNameDisplay.textContent = channelName;
+      channelNameInput.value = channelName;
+      totalVideosDisplay.textContent = videos.length;
+      totalSubsDisplay.textContent = totalSubs;
+      totalViewsDisplay.textContent = totalViews;
+      totalMoneyEarnedDisplay.textContent = totalMoneyEarned.toFixed(2);
+      placeText.textContent = placingItem ? `Tap on grid to place ${placingItem}.` : '';
+    }
+
+    // Render 3x3 grid and setup click handlers
+    function renderGrid() {
+      grid.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.textContent = inventory[i] ?? '';
+        cell.addEventListener('click', () => {
+          if (placingItem) {
+            if (inventory[i] === null) {
+              // Place item here
+              inventory[i] = placingItem;
+              if (placingItem === '💻') hasComputer = true;
+              if (placingItem === '🎤') boosts.mic = true;
+              if (placingItem === '📷') boosts.camera = true;
+              if (placingItem === '🛏️') boosts.bed = true;
+              placingItem = null;
+              placeText.textContent = '';
+              saveGame();
+              renderGrid();
+              updateUI();
+            } else {
+              alert('This spot is already occupied!');
+            }
+          } else {
+            // If no placing, but clicked computer, open computer popup
+            if (inventory[i] === '💻') openComputerPopup();
+          }
+        });
+        grid.appendChild(cell);
+      }
+    }
+
+    // Open Store popup
+    function openStore() {
+      document.getElementById('storePopup').style.display = 'flex';
+    }
+    function closeStore() {
+      document.getElementById('storePopup').style.display = 'none';
+    }
+
+    // Buy item and start placing
+    function buyItem(item, cost, boostText = '') {
+      if (money < cost) {
+        alert('Not enough money!');
+        return;
+      }
+      money -= cost;
+      placingItem = item;
+      closeStore();
+      updateUI();
+      placeText.textContent = `Tap on grid to place ${item}. ${boostText}`;
+    }
+
+    // Computer Popup handlers
+    function openComputerPopup() {
+      document.getElementById('computerPopup').style.display = 'flex';
+      channelNameInput.value = channelName;
+      updateUI();
+    }
+    function closeComputerPopup() {
+      document.getElementById('computerPopup').style.display = 'none';
+    }
+
+    function updateChannelName() {
+      const newName = channelNameInput.value.trim();
+      if (!newName) {
+        alert('Channel name cannot be empty!');
+        return;
+      }
+      channelName = newName;
+      updateUI();
+      saveGame();
+      alert(`Channel name updated to "${channelName}"`);
+    }
+
+    // Upload Video popup handlers
+    function openUploadPopup() {
+      document.getElementById('uploadPopup').style.display = 'flex';
+      document.getElementById('videoTitle').value = '';
+    }
+    function closeUploadPopup() {
+      document.getElementById('uploadPopup').style.display = 'none';
+    }
+
+    // Publish video logic
+    function publishVideo() {
+      const title = document.getElementById('videoTitle').value.trim();
+      if (!title) {
+        alert('Please enter a video title!');
+        return;
+      }
+      // Calculate base stats
+      let baseSubs = Math.floor(Math.random() * 100) + 50;
+      let baseViews = baseSubs * 10;
+      let baseMoney = baseViews * 0.01;
+
+      // Apply boosts for subscribers
+      if (boosts.mic) baseSubs *= 1.1;
+      if (boosts.camera) baseSubs *= 1.2;
+      if (boosts.bed) baseSubs *= 1.1;
+
+      // Round after boosts
+      baseSubs = Math.floor(baseSubs);
+      baseViews = baseSubs * 10;
+      baseMoney = baseViews * 0.01;
+
+      // Add to totals
+      videos.unshift({
+        title,
+        subs: baseSubs,
+        views: baseViews,
+        moneyEarned: baseMoney
+      });
+
+      totalSubs += baseSubs;
+      totalViews += baseViews;
+      totalMoneyEarned += baseMoney;
+      money += baseMoney;
+
+      // Update UI and save
+      updateUI();
+      saveGame();
+
+      closeUploadPopup();
+      closeComputerPopup();
+      alert(`Video "${title}" uploaded!\n+${baseViews} views\n+${baseSubs} subscribers\n+$${baseMoney.toFixed(2)}`);
+    }
+
+    // Show videos list popup
+    function showVideos() {
+      const list = videoListUl;
+      list.innerHTML = '';
+      if (videos.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = 'No videos uploaded yet.';
+        list.appendChild(li);
+      } else {
+        for (const v of videos) {
+          const li = document.createElement('li');
+          li.textContent = `"${v.title}" - ${v.views} views, ${v.subs} subs, $${v.moneyEarned.toFixed(2)}`;
+          list.appendChild(li);
+        }
+      }
+      document.getElementById('videosPopup').style.display = 'flex';
+    }
+    function closeVideosPopup() {
+      document.getElementById('videosPopup').style.display = 'none';
+    }
+
+    // Confirm delete channel popup
+    function confirmDelete() {
+      document.getElementById('confirmDeletePopup').style.display = 'flex';
+    }
+    function closeConfirmDelete() {
+      document.getElementById('confirmDeletePopup').style.display = 'none';
+    }
+    function deleteChannel() {
+      // Reset all progress
+      money = 100;
+      channelName = "CHANNEL";
+      placingItem = null;
+      hasComputer = false;
+      boosts = { mic: false, camera: false, bed: false };
+      inventory = Array(9).fill(null);
+      videos = [];
+      totalSubs = 0;
+      totalViews = 0;
+      totalMoneyEarned = 0;
+      saveGame();
+      updateUI();
+      renderGrid();
+      closeConfirmDelete();
+      closeComputerPopup();
+      alert('Channel deleted and progress reset.');
+    }
+
+    // Initialize
+    loadGame();
+    renderGrid();
+  </script>
+
+  <!-- Videos List Popup -->
+  <div id="videosPopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeVideosPopup()">❌</span>
+      <h3>Published Videos</h3>
+      <ul id="videoList"></ul>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Popup -->
+  <div id="confirmDeletePopup" class="popup" style="display:none">
+    <div class="popup-content">
+      <span class="close" onclick="closeConfirmDelete()">❌</span>
+      <h3>Are you sure you want to delete your channel?</h3>
+      <p>This will reset ALL progress.</p>
+      <button class="button" style="background:#e62117;" onclick="deleteChannel()">Yes, Delete</button>
+      <button class="button" onclick="closeConfirmDelete()">Cancel</button>
+    </div>
+  </div>
+
+</body>
+</html>
